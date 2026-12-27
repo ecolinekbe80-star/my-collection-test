@@ -1,6 +1,6 @@
 {
   "file_count": 51,
-  "total_bytes": 124857506,
+  "total_bytes": 124858321,
   "scope": "relative project directory /my-collection-test/",
   "files": [
     {
@@ -9,9 +9,9 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/index-CAhjgKd5.js",
-      "size": 10537131,
-      "sha256": "09b90168cbccd4dcb74a083d7186505d97dee9478a58f482601e65f82540f92a"
+      "path": "assets/index-CWrE-JtK.js",
+      "size": 10537946,
+      "sha256": "816353de3a67ebaaf270d8d3859a91d978900273bf5117507189b5f21f796dda"
     },
     {
       "path": "assets/index-wGqHpyOY.css",
@@ -46,7 +46,7 @@
     {
       "path": "index.html",
       "size": 9317,
-      "sha256": "7e8b6ad93ca9d56ca3b6c6588acf11a18802c7f6b69144f588d1372b3b6cf909"
+      "sha256": "0ab12eb405dd79b4d93a26c90dbf685585ac91371fa9dff635e960cd80718df6"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -236,7 +236,7 @@
     {
       "path": "sw.js",
       "size": 2546,
-      "sha256": "0aa75d3e173a8cd6b3a4a972a8747eaf1e7000b59884a5b2433a3eb31a1c69e1"
+      "sha256": "a3ef542c9986bbb797cd2fa1be98ef3cce201c89c6b9e3da2c7e66c3e630c579"
     },
     {
       "path": "vendor/JSZip-LICENSE.markdown",

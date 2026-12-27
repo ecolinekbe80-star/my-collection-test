@@ -44,6 +44,22 @@ function hasLiteral(rows,value){
   };
   return texts.some(containsWholeWords)||texts.some((t,i)=>i+1<texts.length&&containsWholeWords(t+' '+texts[i+1]));
 }
+// A clipped or slightly misread brand is useful ONLY to put plausible
+// cards in the human-review list. It never proves exact identity.
+function closeBrandToken(a,b){
+  if(a.length<5||b.length<5)return false;
+  if((a.includes(b)||b.includes(a))&&Math.min(a.length,b.length)>=Math.ceil(Math.max(a.length,b.length)*.6))return true;
+  if(Math.min(a.length,b.length)<6||Math.abs(a.length-b.length)>1)return false;
+  let previous=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,previous[j]+1,previous[j-1]+Number(a[i-1]!==b[j-1]));previous=next;
+  }
+  return previous[b.length]<=1;
+}
+function rawBrandHint(rawWords,brand){
+  const known=distinct(brand);
+  return known.some(w=>rawWords.some(t=>!kinds.has(t)&&closeBrandToken(t,w)));
+}
 const kindAliases=new Map([
   ['cocktail','cocktail'],['коктейль','cocktail'],['rum','rum'],['ром','rum'],
   ['gin','gin'],['джин','gin'],['vodka','vodka'],['водка','vodka'],
@@ -80,6 +96,7 @@ function assess(query,entry,raw,rawWords,claimBrand){
   const brandHit=Boolean(row.brand&&(hasLiteral(raw,row.brand)||same(q.brand,row.brand)&&claimBrand));
   const partialBrand=Boolean(q.brand&&row.brand&&(
     compact(row.brand).includes(compact(q.brand))||compact(q.brand).includes(compact(row.brand))));
+  const rawBrandApproximation=Boolean(row.brand&&rawBrandHint(rawWords,row.brand));
   const brandConflict=Boolean(claimBrand&&row.brand&&!brandHit&&!same(q.brand,row.brand)&&!partialBrand);
   const qKind=kindCode(q.kind),rKind=kindCode(row.kind);
   const broaderKind=(qKind==='whisky'&&rKind==='whiskyinfusion')||(qKind==='rum'&&rKind==='spirit');
@@ -107,11 +124,11 @@ function assess(query,entry,raw,rawWords,claimBrand){
   const distinctHit=name.length?nameHit&&(!additionalVariant.length||additionalVariant.every(t=>rawWords.includes(t))):
     variant.length?variantHit:numericMatches.includes('age');
   const relevant=brandHit||partialBrand||variantHit||nameHit;
-  return {entry,brandHit,partialBrand,brandConflict,kindConflict,uncertainKind,flavorConflict,numericMatches,numericConflicts,
+  return {entry,brandHit,partialBrand,rawBrandApproximation,brandConflict,kindConflict,uncertainKind,flavorConflict,numericMatches,numericConflicts,
     distinctHit,nameHit,variantHit,conflict,relevant,visual:scoreVisual(query,entry)};
 }
 function order(a,b){
-  return Number(b.brandHit)-Number(a.brandHit)||Number(b.partialBrand)-Number(a.partialBrand)||Number(a.conflict)-Number(b.conflict)||
+  return Number(b.brandHit)-Number(a.brandHit)||Number(b.partialBrand)-Number(a.partialBrand)||Number(b.rawBrandApproximation)-Number(a.rawBrandApproximation)||Number(a.conflict)-Number(b.conflict)||
     Number(b.distinctHit)-Number(a.distinctHit)||Number(b.nameHit)-Number(a.nameHit)||
     (b.visual??-2)-(a.visual??-2);
 }
@@ -139,11 +156,15 @@ export function compareRecognition(query,entries){
   // Refuse to conclude absence if a current row lacks enough facts to exclude
   // it, or if OCR/visual extraction has failed. No similarity threshold is
   // treated as evidence that a bottle is present or absent.
-  if(definitiveQuery&&evaluated.every(x=>x.conflict)){
+  if(definitiveQuery&&evaluated.every(x=>x.conflict)&&!evaluated.some(x=>x.rawBrandApproximation&&!x.kindConflict&&!x.flavorConflict&&!x.numericConflicts.length)){
     return {status:'absent',items:[],reason:'Прочитаны различающие признаки, ни одна карточка каталога им не соответствует.'};
   }
-  const related=ranked.filter(x=>!x.conflict||x.relevant);
-  const candidates=(related.length?related:ranked).filter(x=>x.entry.row.photo||x.relevant).slice(0,5).map(x=>x.entry.row);
+  // When the label gives a brand clue, do not fill spare slots with
+  // unrelated bottles merely because backgrounds look alike. If no label
+  // clue can be linked to a card, retain the visual-only review fallback.
+  const related=ranked.filter(x=>x.relevant||x.rawBrandApproximation);
+  const viableFallback=ranked.filter(x=>!x.conflict);
+  const candidates=(related.length?related:viableFallback.length?viableFallback:ranked).filter(x=>x.entry.row.photo||x.relevant||x.rawBrandApproximation).slice(0,5).map(x=>x.entry.row);
   return {status:candidates.length?'similar':'unknown',items:candidates,
     reason:informative?'Недостаточно данных, чтобы надёжно отличить экземпляры. Сравните фотографии и сведения.':'По этому кадру нельзя установить точное соответствие. Попробуйте переснять бутылочку.'};
 }
