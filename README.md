@@ -1,2 +1,38 @@
-# my-collection-test
-Static mobile PWA test build. No personal catalogue or photographs.
+# Моя коллекция — испытательная статическая версия
+
+Персональный локальный каталог бутылочек, PaddleOCR.js + MobileNet V2.
+Публичная сборка содержит только код, лицензии и общедоступные готовые
+модельные ресурсы; каталог и фотографии находятся исключительно
+в браузере пользователя, импортируются отдельной резервной копией.
+Никаких ключей, аккаунтов или платных API.
+
+## Сборка
+
+Node 24.24.0, стандартный npm lock:
+
+    npm ci
+    bash prepare-assets.sh
+    npm run build
+    node verify-dist.mjs
+
+prepare-assets.sh получает закреплённые открытые библиотечные файлы и
+готовый MobileNet от официального CDN/Google, копирует ONNX Runtime из
+закреплённого npm-пакета, проверяет контрольные суммы всех ресурсов.
+Два публичных PaddleOCR TAR-файла уже включены в точных проверенных байтах
+(внутри стандартные ONNX-модели PP-OCRv5 mobile detector и eslav recognizer).
+Их исходные общедоступные модельные версии:
+- PP-OCRv5_mobile_det_onnx_infer, commit df0bd9dee2bc627e80a2a1798ccab35a332e22d6;
+  inference.onnx SHA256 a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d.
+- eslav_PP-OCRv5_mobile_rec_onnx_infer, commit 9a32171fc5718746875e1a261818884517975013;
+  inference.onnx SHA256 b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd.
+
+verify-dist.mjs сверяет каждый файл результата с точными ранее проверенными
+байтами. Для GitHub Pages выбрать источник GitHub Actions; стандартная
+публичная бесплатная задача использует ubuntu-latest, configure-pages,
+upload-pages-artifact и deploy-pages. Статические ссылки, PWA start_url,
+scope и service worker относительные к каталогу проекта.
+
+Модели загружаются один раз при первой проверке; локальный service worker
+кэширует только статические ресурсы, необходимые для работы приложения.
+При очистке данных браузера личный каталог будет удалён; рекомендуется
+обычная резервная копия ZIP.

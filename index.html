@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f7">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <script src="register-pwa.js" defer></script>
+  <title>Моя коллекция</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="back" id="back" type="button" hidden aria-label="Назад">← Назад</button>
+    <button class="brand" id="home-link" type="button" aria-label="Моя коллекция — главная">Моя коллекция</button>
+  </header>
+  <main>
+    <p id="status" role="status" aria-live="polite" hidden></p>
+
+    <section id="home-view" aria-label="Главная">
+      <div class="count-box">
+        <p>В коллекции</p>
+        <p id="total" class="total" aria-live="polite">—</p>
+        <p id="total-label">экземпляров</p>
+      </div>
+      <div class="home-actions">
+        <button id="check-button" class="primary" type="button">Проверить бутылочку</button>
+        <button id="add-button" class="secondary" type="button">Добавить в коллекцию</button>
+        <button id="catalog-button" class="secondary" type="button">Моя коллекция</button>
+      </div>
+    </section>
+
+    <section id="catalog-view" aria-label="Каталог" hidden>
+      <div class="section-title">
+        <h1>Каталог</h1>
+        <button id="catalog-add" class="small primary" type="button">+ Добавить</button>
+      </div>
+      <div class="catalog-controls">
+        <label for="search">Поиск по названию</label>
+        <input type="search" id="search" placeholder="Например, название или марка">
+        <label for="filter">Вид напитка</label>
+        <select id="filter"><option value="">Все виды</option></select>
+      </div>
+      <p class="muted" id="summary"></p>
+      <div id="catalog"></div>
+      <p id="empty" class="empty" hidden></p>
+      <details class="backup-box">
+        <summary>Резервная копия каталога</summary>
+        <p class="muted">Сохраните ZIP с фотографиями, чтобы перенести коллекцию или восстановить её.</p>
+        <div class="backup-actions">
+          <button id="export" class="secondary" type="button">Скачать ZIP</button>
+          <button id="import-button" class="secondary" type="button">Восстановить из ZIP</button>
+          <input id="import" type="file" accept=".zip,application/zip" hidden>
+        </div>
+      </details>
+    </section>
+
+    <section id="detail-view" aria-label="Карточка бутылочки" hidden>
+      <img id="detail-photo" class="detail-photo" alt="Фото бутылочки" hidden>
+      <h1 id="detail-title"></h1>
+      <dl id="detail-fields"></dl>
+      <div class="detail-actions">
+        <button id="edit" class="primary" type="button">Изменить</button>
+        <button id="delete" class="danger" type="button">Удалить карточку</button>
+      </div>
+    </section>
+
+    <section id="editor-view" aria-label="Редактирование карточки" hidden>
+      <h1 id="editor-title">Новая карточка</h1>
+      <p class="muted">Заполняйте только те сведения, которые известны.</p>
+      <form id="editor">
+        <div class="photo-input">
+          <span class="photo-label">Фотография бутылочки</span>
+          <button id="pick-photo" class="secondary" type="button">Выбрать фотографию</button>
+          <button id="pick-batch" class="secondary" type="button">Загрузить несколько фотографий</button>
+          <input id="batch-input" type="file" accept="image/*" multiple hidden aria-label="Выбрать фотографии бутылочек">
+          <input id="photo" type="file" accept="image/*" hidden aria-label="Выбрать фотографию бутылочки">
+          <span id="photo-filename" class="muted" aria-live="polite">Файл не выбран</span>
+          <img id="preview" alt="Фото карточки" hidden>
+          <button id="remove-photo" class="small quiet" type="button" hidden>Удалить фотографию</button>
+        </div>
+        <div class="fields">
+          <label>Торговая марка <input id="brand"></label>
+          <label>Название <input id="name"></label>
+          <label>Вид напитка <input id="kind" list="known-kinds"></label>
+          <datalist id="known-kinds"></datalist>
+          <label>Разновидность или вкус <input id="variant"></label>
+          <label>Выдержка <input id="age"></label>
+          <label>Объём <input id="volume" placeholder="Например, 50 мл"></label>
+          <label>Крепость <input id="strength" placeholder="Например, 40%"></label>
+          <label>Количество одинаковых экземпляров <input id="quantity" type="number" min="1" step="1" value="1" required></label>
+        </div>
+        <div class="detail-actions">
+          <button id="save" class="primary" type="submit">Сохранить</button>
+          <button id="cancel" class="secondary" type="button">Отмена</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="batch-view" aria-label="Пакетная загрузка" hidden>
+      <h1>Загрузка фотографий</h1>
+      <p class="muted">Одна бутылочка — одна фотография. Проверьте предложенные сведения перед подтверждением.</p>
+      <div id="batch-progress-box" class="notice" hidden>
+        <p id="batch-progress-text" role="status" aria-live="polite"></p>
+        <progress id="batch-progress" value="0" max="1"></progress>
+        <button id="batch-stop" class="secondary" type="button">Остановить распознавание</button>
+      </div>
+      <p id="batch-summary" role="status" aria-live="polite"></p>
+      <div id="batch-list"></div>
+      <div id="batch-actions" class="batch-actions" hidden>
+        <button id="batch-confirm" class="primary" type="button">Подтвердить выбранные</button>
+        <button id="batch-cancel" class="secondary" type="button">Отмена загрузки</button>
+      </div>
+    </section>
+
+    <section id="check-view" aria-label="Проверка бутылочки" hidden>
+      <h1>Проверить бутылочку</h1>
+      <p class="muted">Сфотографируйте одну бутылочку, чтобы этикетка была видна целиком.</p>
+      <div class="detail-actions check-actions">
+        <button id="check-camera" class="primary" type="button">Сфотографировать</button>
+        <button id="check-gallery" class="secondary" type="button">Выбрать из галереи</button>
+      </div>
+      <input id="check-camera-input" type="file" accept="image/*" capture="environment" hidden aria-label="Снять бутылочку камерой">
+      <input id="check-gallery-input" type="file" accept="image/*" hidden aria-label="Выбрать фотографию бутылочки">
+      <p id="check-progress" class="notice" role="status" aria-live="polite" hidden></p>
+      <div id="check-result" hidden>
+        <img id="check-preview" class="detail-photo" alt="Распознаваемая бутылочка">
+        <section id="match-box" aria-label="Результат проверки" hidden>
+          <h2 id="match-title" role="status" aria-live="polite"></h2>
+          <p id="match-reason" class="muted"></p>
+          <div id="match-items"></div>
+          <button id="check-add" class="primary" type="button" hidden>Добавить в коллекцию</button>
+        </section>
+        <h2>Распознанные сведения</h2>
+        <p id="check-quality" class="notice" role="status" aria-live="polite" hidden></p>
+        <dl id="check-fields"></dl>
+        <p id="check-visual" class="muted"></p>
+        <details id="check-raw-details" hidden>
+          <summary>Прочитанный текст этикетки</summary>
+          <pre id="check-raw" class="raw-label"></pre>
+        </details>
+
+      </div>
+      <button id="manual-search" class="secondary" type="button">Открыть каталог</button>
+    </section>
+  </main>
+  <script src="vendor/jszip.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

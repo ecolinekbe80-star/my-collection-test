@@ -1,0 +1,6 @@
+781056046c9ed77a15c94681605db6a0f62317c2e9cce6931c71da2478d4bc30  public/models/det.tar
+49e3d48598e6aed05eaa7c9b0a759ab4261d9021dff2d71849d4f1c95b79d30b  public/models/eslav.tar
+7838b4b2e77d6f1a739cd0de800e7f18a089328b365e6af4d416a88a94fd7fd3  public/ort/ort-wasm-simd-threaded.jsep.mjs
+5ab8361783822d02a57d1e97cf2514bceb451a628f2b29ae0d7b6e618201ff8f  public/ort/ort-wasm-simd-threaded.jsep.wasm
+30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3  public/ort/ort-wasm-simd-threaded.mjs
+4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d  public/ort/ort-wasm-simd-threaded.wasm
