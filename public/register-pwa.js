@@ -2,7 +2,10 @@
 globalThis.collectionPwaReady=(async()=>{
   if(!('serviceWorker' in navigator))return false;
   try{
-    await navigator.serviceWorker.register(new URL('sw.js',document.baseURI),{scope:'./'});
+    const registration=await navigator.serviceWorker.register(new URL('sw.js',document.baseURI),{scope:'./',updateViaCache:'none'});
+    // Explicit, non-blocking check on online opening. Never clear browser
+    // storage or interrupt a recognition already in progress.
+    if(navigator.onLine)registration.update().catch(()=>{});
     const active=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),30000))]);
     if(!active)return false;
     if(!navigator.serviceWorker.controller){

@@ -112,7 +112,10 @@ function explicitDifferentMark(rowName,queryName,raw){
   return raw.some((text,index)=>{
     const value=nameMark(text);if(value===null||value===mark)return false;
     const nearLine=raw.slice(Math.max(0,index-2),index+3).some(value=>line.every(t=>tokens(value).includes(t)));
-    return (/^\s*[IVX]{1,6}\s*$/iu.test(text)&&nearLine)||line.every(t=>tokens(text).includes(t));
+    const adjacentLine=raw[index-1]&&line.every(t=>tokens(raw[index-1]).includes(t));
+    const followingUnit=/^\s*(?:%|мл|ml|cl|сл|л|l|лет|год(?:а)?|years?)(?=$|[^\p{L}])/iu.test(raw[index+1]??'');
+    const detachedArabic=/^\s*\d{1,3}\s*$/u.test(text)&&adjacentLine&&!followingUnit;
+    return (/^\s*[IVX]{1,6}\s*$/iu.test(text)&&nearLine)||detachedArabic||line.every(t=>tokens(text).includes(t));
   });
 }
 function scoreVisual(query,entry){
@@ -224,7 +227,21 @@ export function compareRecognition(query,entries){
   // clue can be linked to a card, retain the visual-only review fallback.
   const related=ranked.filter(x=>x.relevant||x.rawBrandApproximation);
   const viableFallback=ranked.filter(x=>!x.conflict);
-  const candidates=(related.length?related:viableFallback.length?viableFallback:ranked).filter(x=>x.entry.row.photo||x.relevant||x.rawBrandApproximation).slice(0,5).map(x=>x.entry.row);
-  return {status:candidates.length?'similar':'unknown',items:candidates,
-    reason:informative?'Недостаточно данных, чтобы надёжно отличить экземпляры. Сравните фотографии и сведения.':'По этому кадру нельзя установить точное соответствие. Попробуйте переснять бутылочку.'};
+  const selected=(related.length?related:viableFallback.length?viableFallback:ranked).filter(x=>x.entry.row.photo||x.relevant||x.rawBrandApproximation).slice(0,5);
+  const candidates=selected.map(x=>x.entry.row);
+  let reason='По этому кадру нельзя установить точное соответствие. Попробуйте переснять бутылочку.';
+  if(informative){
+    const top=selected[0],parts=[];
+    if(top){
+      if(top.markConflict||!top.lineMarkCompatible)parts.push('Прочитано отличающееся обозначение варианта.');
+      if(top.numericConflicts.length||top.flavorConflict||top.kindConflict||top.uncertainKind)parts.push('Некоторые характеристики не совпадают.');
+      if(!top.brandHit&&!(claimLineBrand&&same(q.brand,top.entry.row.brand)))parts.push('Марка не подтверждена полностью.');
+      if(!top.distinctHit&&!top.lineHit)parts.push('Название линейки прочитано не полностью.');
+      if(!top.distinctHit&&top.lineHit&&!kindCode(q.kind))parts.push('Вид напитка не определён.');
+      if(top.lineHit&&top.visual!==null&&top.visual<.70)parts.push('Внешнее сходство недостаточно.');
+      if(viable.some(x=>x!==top&&(x.brandHit||x.partialBrand||x.rawBrandApproximation)&&(!x.line.length||intersection(x.line,top.line).length)))parts.push('Остались неразличимые варианты.');
+    }
+    reason=parts.length?parts.slice(0,3).join(' ')+' Сравните фотографии.':'Недостаточно данных, чтобы надёжно отличить экземпляры. Сравните фотографии и сведения.';
+  }
+  return {status:candidates.length?'similar':'unknown',items:candidates,reason};
 }

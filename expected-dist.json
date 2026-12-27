@@ -1,6 +1,6 @@
 {
-  "file_count": 51,
-  "total_bytes": 124860673,
+  "file_count": 53,
+  "total_bytes": 124873336,
   "scope": "relative project directory /my-collection-test/",
   "files": [
     {
@@ -9,14 +9,14 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/index-or3rb7JD.js",
-      "size": 10540298,
-      "sha256": "35a64224807c5b4e4ea2f212f5cc775111f3765543734b7b0170fe0eda0343b5"
+      "path": "assets/index-Bp1TuJWk.js",
+      "size": 10541549,
+      "sha256": "2ab029a3f2c87ed80b3627bef25cc1e8f84ef8872f17a3d45816ccce74ecf932"
     },
     {
-      "path": "assets/index-wGqHpyOY.css",
-      "size": 7333,
-      "sha256": "287f0b1920a3025629ecd4452f7f37b4ff8a0ba19e1257541fa347563954e71b"
+      "path": "assets/index-Dlp2cUz9.css",
+      "size": 7445,
+      "sha256": "b7a7639e800815b3b7471943f270aed6743decd6a9986ef4ab34f44f4a194a64"
     },
     {
       "path": "assets/ort-wasm-simd-threaded.jsep-Dt5UNR3U.wasm",
@@ -45,8 +45,13 @@
     },
     {
       "path": "index.html",
-      "size": 9317,
-      "sha256": "c508c09191bb7eb303dc294f725a99c4bc368f2739ac8fdf7953f776ee0a27fa"
+      "size": 9407,
+      "sha256": "d7959c3817225e46c8e18c399101026a6873478f6c7346e17494ad6dacba7626"
+    },
+    {
+      "path": "latest.html",
+      "size": 9407,
+      "sha256": "d7959c3817225e46c8e18c399101026a6873478f6c7346e17494ad6dacba7626"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -229,14 +234,19 @@
       "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
     },
     {
+      "path": "register-pwa-b943934b65a8987d6e2e.js",
+      "size": 1167,
+      "sha256": "4ddbf9fa0b27a734862f5fca09ee0db6aeddfe09f6eb04f88d8156e77efc877b"
+    },
+    {
       "path": "register-pwa.js",
-      "size": 927,
-      "sha256": "833fdc71e3a36265b721fe23ee0c533bf15d208ef5b978c933f618a6655a047d"
+      "size": 1167,
+      "sha256": "4ddbf9fa0b27a734862f5fca09ee0db6aeddfe09f6eb04f88d8156e77efc877b"
     },
     {
       "path": "sw.js",
-      "size": 2546,
-      "sha256": "6d7fec87eb88cef25db24089b6e3b5ba1835cb31d785763415d2d724dfd9918f"
+      "size": 2942,
+      "sha256": "364f85e1ba9e21b51b37415ca1b5c1e8d510cfb36a83535632ff9063995bafec"
     },
     {
       "path": "vendor/JSZip-LICENSE.markdown",
