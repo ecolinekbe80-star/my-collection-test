@@ -1,5 +1,8 @@
 import {listRecords, replaceRecords, normalizeRecord, TEXT_FIELDS} from './catalog.js';
 const FORMAT = 'my-collection';
+// An ordinary data-file envelope prevents Android from auto-unpacking the
+// private initial catalog before the existing ZIP importer can read it.
+const COLLECTION_HEADER = new TextEncoder().encode('MY_COLLECTION_V1\n');
 export async function makeBackup() {
   const zip = new JSZip();
   const records = [];
@@ -29,7 +32,13 @@ async function imageIsReadable(blob) {
 }
 // Validate before asking the user to replace the current records, no writes yet.
 export async function readBackup(file) {
-  const zip = await JSZip.loadAsync(await file.arrayBuffer(), {checkCRC32:true});
+  const bytes=new Uint8Array(await file.slice(0,COLLECTION_HEADER.length).arrayBuffer());
+  const wrapped=bytes.length===COLLECTION_HEADER.length&&COLLECTION_HEADER.every((b,i)=>b===bytes[i]);
+  if(/\.collection$/i.test(file.name??'')&&!wrapped)
+    throw new Error('Не удалось открыть файл коллекции. Выберите полученный файл или ZIP.');
+  const payload=wrapped?file.slice(COLLECTION_HEADER.length,file.size,'application/zip'):file;
+  const zip = await JSZip.loadAsync(await payload.arrayBuffer(), {checkCRC32:true})
+    .catch(()=>{throw new Error('Не удалось открыть файл коллекции. Выберите полученный файл или ZIP.');});
   const manifest = zip.file('catalog.json');
   if (!manifest) throw new Error('В архиве отсутствует catalog.json.');
   const data = JSON.parse(await manifest.async('string'));
