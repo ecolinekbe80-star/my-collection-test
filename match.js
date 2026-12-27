@@ -1,3 +1,4 @@
+import {suggestLabel} from './label.js';
 /* Point 6: explainable conservative identity decision. Visual vectors rank
    candidates, never establish identity by themselves. No brand-specific rules. */
 const textNorm=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -126,6 +127,11 @@ function designationWords(fields,brand){
   const brandWords=new Set(distinct(brand));
   return [...new Set(distinct([fields.name,fields.variant].filter(Boolean).join(' ')).map(splitQualifier).filter(t=>t&&!brandWords.has(t)))];
 }
+// Only a substantial *prefix* can be the incomplete reading of a word.
+// This is not a fuzzy match between two different complete designations.
+// A known complete modifier is a separate designation, not a truncated word.
+const possibleWord=(read,full)=>read===full||(!flavorSet.has(read)&&read.length>=4&&read.length<full.length&&full.startsWith(read));
+const agreesWord=(read,full)=>possibleWord(read,full)&&read.length>=.6*full.length;
 function differentDesignation(query,entry,raw){
   const row=entry.row,q=query.fields??{};
   const seen=new Set(raw.flatMap(tokens).map(splitQualifier));
@@ -135,8 +141,8 @@ function differentDesignation(query,entry,raw){
   // A new readable qualifier must be accounted for. A partial reading of
   // the existing name is fine; a different or additional designation is not.
   const reference=new Set(rawRows({ocr:entry.recognition?.ocr}).flatMap(tokens).map(splitQualifier));
-  if(expected.length&&!observed.some(t=>expected.includes(t)))return true;
-  return observed.some(t=>!expected.includes(t)&&!reference.has(t));
+  if(expected.length&&!observed.some(t=>expected.some(w=>possibleWord(t,w))))return true;
+  return observed.some(t=>!expected.some(w=>possibleWord(t,w))&&![...reference].some(w=>possibleWord(t,w)));
 }
 function scoreVisual(query,entry){
   const a=query.visual?.vector,b=entry.recognition?.visual?.vector;
@@ -270,6 +276,65 @@ export function compareRecognition(query,entries){
 // Order candidate photographs using existing raw MobileNet, without the
 // previous field/brand filter. The complete catalog remains the source of truth.
 export function visualCandidates(query,entries){return [...entries].sort((a,b)=>(scoreVisual(query,b)??-2)-(scoreVisual(query,a)??-2));}
+// Independent complementary text facts: confirmed brand plus a product
+// designation (literal or a substantial unambiguous prefix), or known age
+// and kind when no name/variant was catalogued. A shared mark or size alone
+// is not sufficient. Every other known card of this brand must be excluded
+// by read distinctions rather than by a favorable visual score.
+// Lower-confidence OCR is only a supplementary, *properly truncated*
+// brand clue. It is not a standalone brand recognition or a lower global
+// confidence/quality setting. Other complete/possible brands stay unresolved.
+function weakBrandClue(query,entries,row,words){
+ const full=distinct(row.brand),readBrand=distinct(query.fields?.brand);
+ if(!full.length||readBrand.some(t=>!full.some(w=>possibleWord(t,w))))return false;
+ const low=distinct((query.ocr?.items??[]).filter(i=>i.score>=.60&&i.score<.75).map(i=>i.text).join(' '));
+ const prefix=(t,w)=>t!==w&&agreesWord(t,w);
+ if(!full.every(w=>words.includes(w)||low.some(t=>prefix(t,w)))||!full.some(w=>low.some(t=>prefix(t,w))))return false;
+ const all=[...new Set([...words,...low])];
+ return !entries.some(e=>e.row.brand&&!same(e.row.brand,row.brand)&&distinct(e.row.brand).length>0&&
+   distinct(e.row.brand).every(w=>all.some(t=>possibleWord(t,w))));
+}
+function combinedLabelFacts(query,entries,target,hit,raw,words){
+ const row=target.row,q=query.fields??{};
+ if(!row.brand||hit.visual===null||hit.visual<=0)return false;
+ const brandRaw=rawRows(query,.70),brandWords=distinct(row.brand),readBrand=distinct(q.brand);
+ const fullBrand=hasLiteral(raw,row.brand)||(same(q.brand,row.brand)&&hasLiteral(brandRaw,row.brand));
+ const prefixBrand=brandWords.length>0&&readBrand.length>0&&readBrand.every(t=>words.includes(t))&&
+   brandWords.every(w=>readBrand.some(t=>agreesWord(t,w)))&&readBrand.every(t=>brandWords.some(w=>agreesWord(t,w)))&&
+   !entries.some(e=>e.row.brand&&!same(e.row.brand,row.brand)&&distinct(e.row.brand).length>0&&
+      distinct(e.row.brand).every(w=>readBrand.some(t=>possibleWord(t,w))));
+ const weakBrand=!fullBrand&&!prefixBrand&&weakBrandClue(query,entries,row,words);
+ if(!fullBrand&&!prefixBrand&&!weakBrand)return false;
+ if(!kindCode(q.kind)||kindCode(q.kind)!==kindCode(row.kind))return false;
+ const expected=designationWords(row,row.brand),read=words.map(splitQualifier);
+ const found=expected.map(w=>({word:w,read:read.filter(t=>agreesWord(t,w))}));
+ const allName=found.length>0&&found.every(x=>x.read.length>0);
+ const knownAge=hit.numericMatches.includes('age')&&expected.length===0;
+ if(!allName&&!knownAge)return false;
+ if(weakBrand){
+   if(hit.visual<.70||entries.some(e=>e!==target&&(scoreVisual(query,e)??-2)>hit.visual))return false; // reliable leading visual support
+   // Reuse the existing parser on high-confidence observations only. A weak
+   // brand fragment cannot combine with another weak name or inferred age.
+   const high=suggestLabel({items:(query.ocr?.items??[]).filter(i=>i.score>=.75)});
+   if(kindCode(high.kind)!==kindCode(row.kind))return false;
+   const nameIsLiteral=allName&&found.every(x=>x.read.includes(x.word));
+   const ageIsLiteral=knownAge&&amount('age',high.age)===amount('age',row.age);
+   if(!nameIsLiteral&&!ageIsLiteral)return false;
+ }
+ // A final literal marking is not a textual prefix: XI and XII are
+ // distinct variants even if their typography and packaging are alike.
+ const mark=nameMark(row.name);if(mark!==null&&nameMark(q.name)!==mark)return false;
+ for(const e of entries){
+   if(e===target||!same(row.brand,e.row.brand))continue;
+   const other=assess(query,e,raw,words,Boolean(q.brand&&hasLiteral(raw,q.brand)));
+   if(other.conflict||other.markConflict||other.designationConflict)continue;
+   const otherWords=designationWords(e.row,e.row.brand);
+   // A prefix that could also be another known label does not distinguish it.
+   if(allName&&otherWords.length&&found.some(x=>x.read.some(t=>!otherWords.some(w=>possibleWord(t,w)))))continue;
+   return false;
+ }
+ return true;
+}
 // A direct visual match can corroborate raw label text even if the field
 // parser misread a decorative heading as the brand. Literal distinctiveness
 // is checked against every current reference, not only the visual shortlist.
@@ -279,6 +344,7 @@ export function directLabelEvidence(query,entries,target){
  const hit=assess(query,target,raw,words,claim),row=target.row;
  const knownOtherBrand=hit.brandConflict&&entries.some(e=>e!==target&&same(q.brand,e.row.brand)&&hasLiteral(raw,e.row.brand));
  if(knownOtherBrand||hit.designationConflict||hit.kindConflict||hit.uncertainKind||hit.flavorConflict||hit.numericConflicts.length||hit.markConflict||!hit.lineMarkCompatible)return false;
+ if(combinedLabelFacts(query,entries,target,hit,raw,words))return true;
  const textByEntry=entries.map(e=>({entry:e,words:distinct(rawRows({ocr:e.recognition?.ocr}).join(' '))}));
  const reference=textByEntry.find(e=>e.entry===target)?.words??[];
  const brandWords=new Set(distinct(row.brand));

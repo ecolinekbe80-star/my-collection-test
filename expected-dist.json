@@ -1,6 +1,6 @@
 {
   "file_count": 53,
-  "total_bytes": 124879987,
+  "total_bytes": 124882038,
   "scope": "relative project directory /my-collection-test/",
   "files": [
     {
@@ -9,9 +9,9 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/index-B59i7Ojq.js",
-      "size": 10548200,
-      "sha256": "d711b77c1cb77cc3b610cddc7462ab8026aa2ed9c70a56c2d11abfcaf7a8a668"
+      "path": "assets/index-Cx1vBJsR.js",
+      "size": 10550251,
+      "sha256": "77676198742a7fcfb4175490bf768a65bc989fdd1c8c045426a84bdf3ea5a7f2"
     },
     {
       "path": "assets/index-Dlp2cUz9.css",
@@ -46,12 +46,12 @@
     {
       "path": "index.html",
       "size": 9407,
-      "sha256": "d954aeb816bcaded63932380ca8e3c51d81728b725a381e7e0b051a2ea7436cb"
+      "sha256": "c3f7b144d1e6ada5f4c2046e3fbfad7a108934e4599ff6c739aa5b716e991cd6"
     },
     {
       "path": "latest.html",
       "size": 9407,
-      "sha256": "d954aeb816bcaded63932380ca8e3c51d81728b725a381e7e0b051a2ea7436cb"
+      "sha256": "c3f7b144d1e6ada5f4c2046e3fbfad7a108934e4599ff6c739aa5b716e991cd6"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -234,7 +234,7 @@
       "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
     },
     {
-      "path": "register-pwa-724bd3ee5ea63c44c67d.js",
+      "path": "register-pwa-8963dc9b9dd35ec18c19.js",
       "size": 1167,
       "sha256": "4ddbf9fa0b27a734862f5fca09ee0db6aeddfe09f6eb04f88d8156e77efc877b"
     },
@@ -246,7 +246,7 @@
     {
       "path": "sw.js",
       "size": 2942,
-      "sha256": "6b72942d0c10630e6a08ab64b43610db40a0f34a41c4d3075a0231390bf5921f"
+      "sha256": "9321b4bc5a9e151f3b6ecffb92c42b2296a72ba97ba397d09566deca180b76cf"
     },
     {
       "path": "vendor/JSZip-LICENSE.markdown",
