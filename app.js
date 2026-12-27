@@ -79,6 +79,11 @@ async function refresh() {
   rows=await listRecords();
   const total=rows.reduce((n,r)=>n+r.quantity,0);
   $('total').textContent=String(total);$('total-label').textContent=plural(total);
+  const empty=rows.length===0;
+  $('home-import').hidden=!empty;
+  $('check-button').classList.toggle('primary',!empty);
+  $('check-button').classList.toggle('secondary',empty);
+  $('export').hidden=empty;
   updateKinds();
   if(active==='catalog')renderCatalog();
 }
@@ -259,11 +264,14 @@ $('export').onclick=()=>run(async()=>{
   const a=document.createElement('a');a.href=url;a.download='my-collection-'+new Date().toISOString().slice(0,10)+'.zip';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('Резервная копия подготовлена.');
 });
+$('home-import').onclick=()=>$('import').click();
 $('import-button').onclick=()=>$('import').click();
 $('import').onchange=()=>run(async()=>{
   const file=$('import').files[0];$('import').value='';if(!file)return;
   const records=await readBackup(file);
-  if(!confirm(`Восстановить ${records.length} карточек? Текущий каталог будет заменён содержимым ZIP.`))return;
+  // A selected ZIP is enough to load an empty collection. Protect an
+  // already populated catalog with the existing replacement confirmation.
+  if((await listRecords()).length&&!confirm(`Восстановить ${records.length} карточек? Текущий каталог будет заменён содержимым ZIP.`))return;
   await restoreBackup(records);await openCatalog();notice('Каталог восстановлен.');
 });
 function clearBatch() {
