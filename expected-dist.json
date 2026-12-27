@@ -1,6 +1,6 @@
 {
   "file_count": 51,
-  "total_bytes": 124856267,
+  "total_bytes": 124857506,
   "scope": "relative project directory /my-collection-test/",
   "files": [
     {
@@ -9,9 +9,9 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/index-BISEvVbB.js",
-      "size": 10536120,
-      "sha256": "1e976b8e3c8a90b35f78a4af5c183dbf11f69f3460879b37a78cf568ba3a22e9"
+      "path": "assets/index-CAhjgKd5.js",
+      "size": 10537131,
+      "sha256": "09b90168cbccd4dcb74a083d7186505d97dee9478a58f482601e65f82540f92a"
     },
     {
       "path": "assets/index-wGqHpyOY.css",
@@ -45,23 +45,13 @@
     },
     {
       "path": "index.html",
-      "size": 9089,
-      "sha256": "8435ba765247426f6155b59a8cd959fb5aadc03221fa1fbf321b22939e5037e5"
+      "size": 9317,
+      "sha256": "7e8b6ad93ca9d56ca3b6c6588acf11a18802c7f6b69144f588d1372b3b6cf909"
     },
     {
       "path": "licenses/Apache-2.0.txt",
       "size": 11357,
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    },
-    {
-      "path": "licenses/MobileNet-NOTICE.md",
-      "size": 790,
-      "sha256": "49123f6755713fd3ab77ec22be220cacceddf343aaee1b49cf73f219af274c01"
-    },
-    {
-      "path": "licenses/NOTICE.md",
-      "size": 2413,
-      "sha256": "8b553ac4a81fb1b91b7e1b62fecc0f7230ceb01f7291bfcfcac0d8c17ad972b3"
     },
     {
       "path": "licenses/argparse.txt",
@@ -102,6 +92,16 @@
       "path": "licenses/mobilenet-asset-sha256.txt",
       "size": 731,
       "sha256": "013030666a0588de25f86ba2f5d116ad57b21b1d538052054b2c7b5497ca5e20"
+    },
+    {
+      "path": "licenses/MobileNet-NOTICE.md",
+      "size": 790,
+      "sha256": "49123f6755713fd3ab77ec22be220cacceddf343aaee1b49cf73f219af274c01"
+    },
+    {
+      "path": "licenses/NOTICE.md",
+      "size": 2413,
+      "sha256": "8b553ac4a81fb1b91b7e1b62fecc0f7230ceb01f7291bfcfcac0d8c17ad972b3"
     },
     {
       "path": "licenses/onnxruntime-MIT.txt",
@@ -236,7 +236,7 @@
     {
       "path": "sw.js",
       "size": 2546,
-      "sha256": "9257bb1a970fc7b3ef625421693e495e1bff9e6623407f1026cd57b9e36507ab"
+      "sha256": "0aa75d3e173a8cd6b3a4a972a8747eaf1e7000b59884a5b2433a3eb31a1c69e1"
     },
     {
       "path": "vendor/JSZip-LICENSE.markdown",

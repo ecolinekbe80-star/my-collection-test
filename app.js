@@ -81,6 +81,7 @@ async function refresh() {
   $('total').textContent=String(total);$('total-label').textContent=plural(total);
   const empty=rows.length===0;
   $('home-import').hidden=!empty;
+  $('home-import-help').hidden=!empty;
   $('check-button').classList.toggle('primary',!empty);
   $('check-button').classList.toggle('secondary',empty);
   $('export').hidden=empty;
@@ -264,15 +265,42 @@ $('export').onclick=()=>run(async()=>{
   const a=document.createElement('a');a.href=url;a.download='my-collection-'+new Date().toISOString().slice(0,10)+'.zip';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('Резервная копия подготовлена.');
 });
-$('home-import').onclick=()=>$('import').click();
+async function importCollection(file) {
+  const records=await readBackup(file);
+  // Preserve the existing confirmation for a nonempty collection.
+  if((await listRecords()).length&&!confirm(`Восстановить ${records.length} карточек? Текущий каталог будет заменён содержимым ZIP.`))return;
+  await restoreBackup(records);await openCatalog();notice('Каталог восстановлен.');
+}
+$('home-import').onclick=()=>{
+  // Chrome on Android 132+ uses ACTION_OPEN_DOCUMENT for this API, not an
+  // external application chooser. The user can select the original private
+  // ZIP directly from the Google Drive document provider.
+  if(!/Android/i.test(navigator.userAgent)){$('import').click();return;}
+  if(typeof window.showOpenFilePicker!=='function'){
+    notice('Откройте приложение в актуальном Google Chrome, чтобы выбрать коллекцию прямо с Google Диска.',true);return;
+  }
+  run(async()=>{
+    let handles;
+    try{
+      handles=await window.showOpenFilePicker({
+        id:'my-collection-import',
+        multiple:false,
+        types:[{description:'Коллекция',accept:{'application/zip':['.zip'],'application/x-zip-compressed':['.zip']}}]
+      });
+    }catch(error){
+      if(error?.name==='AbortError')return;
+      notice('Не удалось открыть выбор файла. Откройте приложение в Google Chrome и повторите.',true);return;
+    }
+    if(!handles?.length)return;
+    notice('Загружаю коллекцию…');
+    try{await importCollection(await handles[0].getFile());}
+    catch(error){notice(error?.message||'Не удалось прочитать коллекцию. Проверьте подключение к интернету и повторите.',true);}
+  });
+};
 $('import-button').onclick=()=>$('import').click();
 $('import').onchange=()=>run(async()=>{
   const file=$('import').files[0];$('import').value='';if(!file)return;
-  const records=await readBackup(file);
-  // A selected ZIP is enough to load an empty collection. Protect an
-  // already populated catalog with the existing replacement confirmation.
-  if((await listRecords()).length&&!confirm(`Восстановить ${records.length} карточек? Текущий каталог будет заменён содержимым ZIP.`))return;
-  await restoreBackup(records);await openCatalog();notice('Каталог восстановлен.');
+  await importCollection(file);
 });
 function clearBatch() {
   for(const url of batchURLs)URL.revokeObjectURL(url);
