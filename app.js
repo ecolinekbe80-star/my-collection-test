@@ -5,7 +5,7 @@ import {suggestLabel, photoDigest, duplicateWarnings} from './label.js';
 import {recognizeBottle, getLastRecognition, clearLastRecognition} from './recognition.js';
 import {catalogEntries} from './recognition-cache.js';
 import {cacheFromRecognition} from './recognition-data.js';
-import {compareRecognition} from './match.js';
+import {compareCollection} from './label-match.js';
 
 const $ = id => document.getElementById(id);
 const labels = {brand:'Торговая марка',name:'Название',kind:'Вид напитка',variant:'Разновидность или вкус',age:'Выдержка',volume:'Объём',strength:'Крепость',quantity:'Количество'};
@@ -204,7 +204,7 @@ async function showRecognition(photo,source){
     const current=await listRecords();
     const entries=await catalogEntries(current,{remember:rememberRecognition,
       onProgress:text=>$('check-progress').textContent=text});
-    renderMatch(compareRecognition(result,entries));
+    renderMatch(await compareCollection(result,entries,{onProgress:text=>$('check-progress').textContent=text}));
     $('check-result').hidden=false;
   }catch(error){notice('Не удалось открыть фотографию. Выберите другую или повторите съёмку.',true);}
   finally{$('check-progress').hidden=true;}

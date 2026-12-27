@@ -118,6 +118,26 @@ function explicitDifferentMark(rowName,queryName,raw){
     return (/^\s*[IVX]{1,6}\s*$/iu.test(text)&&nearLine)||detachedArabic||line.every(t=>tokens(text).includes(t));
   });
 }
+// Compare literal, product-defining words in the parsed designation, not a
+// closed list of flavors. Ignore brand and generic drink words. The ordinary
+// printed prefix FLAVOR/FLAVOUR/ВКУС may be joined to its value by OCR.
+const splitQualifier=t=>t.replace(/^(?:flavou?r|вкус)(?=.{3,})/u,'');
+function designationWords(fields,brand){
+  const brandWords=new Set(distinct(brand));
+  return [...new Set(distinct([fields.name,fields.variant].filter(Boolean).join(' ')).map(splitQualifier).filter(t=>t&&!brandWords.has(t)))];
+}
+function differentDesignation(query,entry,raw){
+  const row=entry.row,q=query.fields??{};
+  const seen=new Set(raw.flatMap(tokens).map(splitQualifier));
+  const expected=designationWords(row,row.brand);
+  const observed=designationWords(q,q.brand).filter(t=>seen.has(t));
+  if(!observed.length)return false; // missing/incomplete text is not conflict
+  // A new readable qualifier must be accounted for. A partial reading of
+  // the existing name is fine; a different or additional designation is not.
+  const reference=new Set(rawRows({ocr:entry.recognition?.ocr}).flatMap(tokens).map(splitQualifier));
+  if(expected.length&&!observed.some(t=>expected.includes(t)))return true;
+  return observed.some(t=>!expected.includes(t)&&!reference.has(t));
+}
 function scoreVisual(query,entry){
   const a=query.visual?.vector,b=entry.recognition?.visual?.vector;
   if(query.visual?.model!==entry.recognition?.visual?.model||!a||!b||a.length!==1280||b.length!==1280)return null;
@@ -139,6 +159,7 @@ function assess(query,entry,raw,rawWords,claimBrand){
     (a===b?numericMatches:numericConflicts).push(k);
   }
   const name=distinct(row.name),variant=distinct(row.variant);
+  const designationConflict=differentDesignation(query,entry,raw);
   const line=productLine(row.name),markConflict=explicitDifferentMark(row.name,q.name,raw);
   const lineHit=line.length>0&&line.every(t=>rawWords.includes(t)&&tokens(q.name).includes(t))&&
     !productLine(q.name).some(t=>!line.includes(t));
@@ -164,7 +185,7 @@ function assess(query,entry,raw,rawWords,claimBrand){
     variant.length?variantHit:numericMatches.includes('age');
   const relevant=brandHit||partialBrand||variantHit||nameHit;
   return {entry,brandHit,partialBrand,rawBrandApproximation,brandConflict,kindConflict,uncertainKind,flavorConflict,numericMatches,numericConflicts,
-    distinctHit,nameHit,variantHit,conflict,relevant,line,lineHit,markConflict,lineFlavorCompatible,lineNumericCompatible,lineMarkCompatible,additionalVariant,visual:scoreVisual(query,entry)};
+    distinctHit,nameHit,variantHit,conflict,relevant,line,lineHit,markConflict,designationConflict,lineFlavorCompatible,lineNumericCompatible,lineMarkCompatible,additionalVariant,visual:scoreVisual(query,entry)};
 }
 function order(a,b){
   return Number(b.brandHit)-Number(a.brandHit)||Number(b.partialBrand)-Number(a.partialBrand)||Number(b.rawBrandApproximation)-Number(a.rawBrandApproximation)||Number(a.conflict)-Number(b.conflict)||
@@ -183,7 +204,7 @@ export function compareRecognition(query,entries){
   if(exact.length)return {status:'similar',items:exact.map(x=>x.entry.row),reason:exact.length>1?'Одна и та же фотография сохранена в нескольких карточках.':'Такая фотография сохранена, но прочитанные сведения недостаточны или расходятся с карточкой.'};
   const viable=evaluated.filter(x=>!x.conflict);
   const ranked=[...evaluated].sort(order);
-  const strong=viable.filter(x=>x.brandHit&&x.distinctHit&&!x.uncertainKind&&!x.markConflict&&x.lineMarkCompatible&&x.visual!==null&&x.visual>0);
+  const strong=viable.filter(x=>x.brandHit&&x.distinctHit&&!x.uncertainKind&&!x.markConflict&&!x.designationConflict&&x.lineMarkCompatible&&x.visual!==null&&x.visual>0);
   // A unique textual identity is not enough if another card of the same
   // brand remains unexcluded (e.g. 50/100 ml or different labels).
   const blockers=hit=>viable.some(x=>x!==hit&&(x.brandHit||x.partialBrand||
@@ -198,7 +219,7 @@ export function compareRecognition(query,entries){
   // unresolved same-line or unnamed variant in the current catalog.
   // The conservative visual guard is only a consistency check, never the
   // source of identity. It is not used to establish absence.
-  const lines=viable.filter(x=>same(q.brand,x.entry.row.brand)&&x.lineHit&&!x.markConflict&&!x.uncertainKind&&x.lineFlavorCompatible&&x.lineNumericCompatible&&x.lineMarkCompatible&&
+  const lines=viable.filter(x=>same(q.brand,x.entry.row.brand)&&x.lineHit&&!x.markConflict&&!x.designationConflict&&!x.uncertainKind&&x.lineFlavorCompatible&&x.lineNumericCompatible&&x.lineMarkCompatible&&
     kindCode(q.kind)&&kindCode(q.kind)===kindCode(x.entry.row.kind)&&
     x.additionalVariant.every(t=>rawWords.includes(t))&&x.visual!==null&&x.visual>=.70);
   const lineBlocker=hit=>viable.some(x=>{
@@ -244,4 +265,45 @@ export function compareRecognition(query,entries){
     reason=parts.length?parts.slice(0,3).join(' ')+' Сравните фотографии.':'Недостаточно данных, чтобы надёжно отличить экземпляры. Сравните фотографии и сведения.';
   }
   return {status:candidates.length?'similar':'unknown',items:candidates,reason};
+}
+
+// Order candidate photographs using existing raw MobileNet, without the
+// previous field/brand filter. The complete catalog remains the source of truth.
+export function visualCandidates(query,entries){return [...entries].sort((a,b)=>(scoreVisual(query,b)??-2)-(scoreVisual(query,a)??-2));}
+// A direct visual match can corroborate raw label text even if the field
+// parser misread a decorative heading as the brand. Literal distinctiveness
+// is checked against every current reference, not only the visual shortlist.
+export function directLabelEvidence(query,entries,target){
+ if(query.quality?.needsRetry||!target?.recognition?.ocr||entries.some(e=>e.row.photo&&!e.recognition?.ocr))return false;
+ const raw=rawRows(query),words=[...new Set(raw.flatMap(tokens))],q=query.fields??{},claim=Boolean(q.brand&&hasLiteral(raw,q.brand));
+ const hit=assess(query,target,raw,words,claim),row=target.row;
+ const knownOtherBrand=hit.brandConflict&&entries.some(e=>e!==target&&same(q.brand,e.row.brand)&&hasLiteral(raw,e.row.brand));
+ if(knownOtherBrand||hit.designationConflict||hit.kindConflict||hit.uncertainKind||hit.flavorConflict||hit.numericConflicts.length||hit.markConflict||!hit.lineMarkCompatible)return false;
+ const textByEntry=entries.map(e=>({entry:e,words:distinct(rawRows({ocr:e.recognition?.ocr}).join(' '))}));
+ const reference=textByEntry.find(e=>e.entry===target)?.words??[];
+ const brandWords=new Set(distinct(row.brand));
+ const unique=reference.filter(w=>words.includes(w)&&!brandWords.has(w)&&!/[0-9]/u.test(w)&&! /^(?:vol|alc|ml|cl|мл|сл)$/u.test(w)&&!textByEntry.some(e=>e.entry!==target&&e.words.includes(w)));
+ if(!unique.length)return false;
+ // A single coinciding generic slogan is insufficient. Prefer literal
+ // distinguishing fields, or unique words from separate actual OCR lines.
+ const labelFields=designationWords(row,row.brand);
+ const literal=unique.some(w=>labelFields.includes(splitQualifier(w)));
+ const multiLine=raw.filter(line=>distinct(line).some(w=>unique.includes(w))).length>=2&&rawRows({ocr:target.recognition.ocr}).filter(line=>distinct(line).some(w=>unique.includes(w))).length>=2;
+ if(!literal&&!multiLine)return false;
+ // Do not collapse known same-line variants merely because most graphics
+ // match. Explicitly distinguish differing size, strength, age, or marking.
+ for(const e of entries){if(e===target||!same(row.brand,e.row.brand))continue;
+  const other=e.row,otherLine=productLine(other.name),line=productLine(row.name);
+  const sameLine=same(row.name,other.name)||(line.length>0&&otherLine.length>0&&line.every(w=>otherLine.includes(w))&&otherLine.every(w=>line.includes(w)));
+  if(!sameLine)continue;
+  if(row.variant&&other.variant&&!same(row.variant,other.variant)){
+   const variant=distinct(row.variant);const otherVariant=distinct(other.variant);const distinguishing=variant.filter(w=>!otherVariant.includes(w));
+   if(!distinguishing.length||!distinguishing.every(w=>words.some(t=>t===w||t.includes(w))&&tokens(q.variant).includes(w)))return false;
+   continue; // a different explicitly identified flavor distinguishes this card
+  }
+  if (['age','volume','strength'].some(k=>{const a=amount(k,row[k]),b=amount(k,other[k]);return a!==null&&b!==null&&a!==b&&amount(k,q[k])!==a;}))return false;
+  const a=nameMark(row.name),b=nameMark(other.name);if(a!==null&&b!==null&&a!==b&&nameMark(q.name)!==a)return false;
+  if(same(row.name,other.name)&&(!row.variant&&!other.variant||same(row.variant,other.variant))&&['age','volume','strength'].every(k=>amount(k,row[k])===amount(k,other[k])))return false;
+ }
+ return true;
 }

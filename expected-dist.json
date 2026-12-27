@@ -1,6 +1,6 @@
 {
   "file_count": 53,
-  "total_bytes": 124873336,
+  "total_bytes": 124879987,
   "scope": "relative project directory /my-collection-test/",
   "files": [
     {
@@ -9,9 +9,9 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/index-Bp1TuJWk.js",
-      "size": 10541549,
-      "sha256": "2ab029a3f2c87ed80b3627bef25cc1e8f84ef8872f17a3d45816ccce74ecf932"
+      "path": "assets/index-B59i7Ojq.js",
+      "size": 10548200,
+      "sha256": "d711b77c1cb77cc3b610cddc7462ab8026aa2ed9c70a56c2d11abfcaf7a8a668"
     },
     {
       "path": "assets/index-Dlp2cUz9.css",
@@ -46,17 +46,27 @@
     {
       "path": "index.html",
       "size": 9407,
-      "sha256": "d7959c3817225e46c8e18c399101026a6873478f6c7346e17494ad6dacba7626"
+      "sha256": "d954aeb816bcaded63932380ca8e3c51d81728b725a381e7e0b051a2ea7436cb"
     },
     {
       "path": "latest.html",
       "size": 9407,
-      "sha256": "d7959c3817225e46c8e18c399101026a6873478f6c7346e17494ad6dacba7626"
+      "sha256": "d954aeb816bcaded63932380ca8e3c51d81728b725a381e7e0b051a2ea7436cb"
     },
     {
       "path": "licenses/Apache-2.0.txt",
       "size": 11357,
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "licenses/MobileNet-NOTICE.md",
+      "size": 790,
+      "sha256": "49123f6755713fd3ab77ec22be220cacceddf343aaee1b49cf73f219af274c01"
+    },
+    {
+      "path": "licenses/NOTICE.md",
+      "size": 2413,
+      "sha256": "8b553ac4a81fb1b91b7e1b62fecc0f7230ceb01f7291bfcfcac0d8c17ad972b3"
     },
     {
       "path": "licenses/argparse.txt",
@@ -97,16 +107,6 @@
       "path": "licenses/mobilenet-asset-sha256.txt",
       "size": 731,
       "sha256": "013030666a0588de25f86ba2f5d116ad57b21b1d538052054b2c7b5497ca5e20"
-    },
-    {
-      "path": "licenses/MobileNet-NOTICE.md",
-      "size": 790,
-      "sha256": "49123f6755713fd3ab77ec22be220cacceddf343aaee1b49cf73f219af274c01"
-    },
-    {
-      "path": "licenses/NOTICE.md",
-      "size": 2413,
-      "sha256": "8b553ac4a81fb1b91b7e1b62fecc0f7230ceb01f7291bfcfcac0d8c17ad972b3"
     },
     {
       "path": "licenses/onnxruntime-MIT.txt",
@@ -234,7 +234,7 @@
       "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
     },
     {
-      "path": "register-pwa-b943934b65a8987d6e2e.js",
+      "path": "register-pwa-724bd3ee5ea63c44c67d.js",
       "size": 1167,
       "sha256": "4ddbf9fa0b27a734862f5fca09ee0db6aeddfe09f6eb04f88d8156e77efc877b"
     },
@@ -246,7 +246,7 @@
     {
       "path": "sw.js",
       "size": 2942,
-      "sha256": "364f85e1ba9e21b51b37415ca1b5c1e8d510cfb36a83535632ff9063995bafec"
+      "sha256": "6b72942d0c10630e6a08ab64b43610db40a0f34a41c4d3075a0231390bf5921f"
     },
     {
       "path": "vendor/JSZip-LICENSE.markdown",

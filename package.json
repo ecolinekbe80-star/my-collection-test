@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@paddleocr/paddleocr-js": "0.4.2",
-    "vite": "6.4.1"
+    "vite": "6.4.1",
+    "@techstark/opencv-js": "4.10.0-release.1"
   }
 }
