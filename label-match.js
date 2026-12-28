@@ -1,6 +1,8 @@
 /* Direct label detail comparison. Existing local OpenCV (PaddleOCR dependency).
    This disposable cache is keyed by original image SHA; no catalog writes. */
-import {compareRecognition, directLabelEvidence, visualCandidates} from './match.js';
+import {compareRecognition, directLabelEvidence, visualCandidates, geometryLabelEvidence, relatedBrandCards} from './match.js';
+import {openOCR,recognizePhoto} from './ocr.js';
+import {suggestLabel} from './label.js';
 import cv from '@techstark/opencv-js';
 let orb;
 const refs=new Map();
@@ -51,6 +53,35 @@ export async function compareCollection(query,entries,{onProgress=()=>{}}={}){
   function exact(){if(query.quality?.needsRetry||!strong(ranked))return null;const top=ranked[0].entry;return directLabelEvidence(query,entries,top)?{status:'present',items:[top.row],reason:'Совпали детали этикетки и её различающие надписи.'}:null;}
   // Whole catalog required for the geometric lead; raw MobileNet only orders work.
   await add(candidates);const confirmed=exact();if(confirmed)return confirmed;
+  const geometric=strong(ranked)&&!query.quality?.needsRetry?ranked[0].entry:null;
+  if(geometric){
+   let distinctDesigns=false;
+   {
+    const peers=relatedBrandCards(geometric,entries);distinctDesigns=peers.length>0;
+    // Reuse cached ORB descriptors to ensure equally described bottles have
+    // distinguishable photographs, not just a favorable query ranking.
+    if(distinctDesigns){const a=await reference(geometric,cv);for(const e of peers){
+     if(!e.row.photo||!e.photoSha256||e.photoSha256===geometric.photoSha256){distinctDesigns=false;break;}
+     const b=await reference(e,cv);
+     if(compare(a,b,cv)[0]>=15||compare(b,a,cv)[0]>=15){distinctDesigns=false;break;}
+    }}
+    if(geometryLabelEvidence(query,entries,geometric,{distinctDesigns}))return {status:'present',items:[geometric.row],reason:'Совпали различимые детали оформления и прочитанные надписи этикетки.'};
+   }
+   // One existing PaddleOCR pass on the same generic region as ORB, only
+   // after a strong but unresolved image match. Preserve contradictions in the first
+   // reading; use reliable regional lines only, never infer an OCR typo.
+   let bitmap,canvas;
+   try{
+    onProgress('Уточняем текст этикетки…');bitmap=await createImageBitmap(query.photo);
+    const x=Math.floor(bitmap.width*.22),y=Math.floor(bitmap.height*.30),w=Math.floor(bitmap.width*.78)-x,h=Math.floor(bitmap.height*.88)-y,scale=Math.max(1,Math.min(2,1024/Math.max(w,h)));
+    canvas=document.createElement('canvas');canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+    canvas.getContext('2d',{alpha:false}).drawImage(bitmap,x,y,w,h,0,0,canvas.width,canvas.height);
+    const raw=await recognizePhoto(await openOCR(),canvas),reliable=raw.items.filter(x=>x.score>=.75);
+    const regional={...query,fields:suggestLabel({items:reliable},entries.map(e=>e.row.brand)),ocr:{...query.ocr,rawText:raw.text,items:reliable,image:raw.image,metrics:raw.metrics}};
+    if(geometryLabelEvidence(query,entries,geometric,{distinctDesigns,regional}))return {status:'present',items:[geometric.row],reason:'Совпали детали оформления и уточнённые надписи этикетки.'};
+   }catch(error){/* An unsuccessful refinement does not change the result. */}
+   finally{bitmap?.close();if(canvas)canvas.width=canvas.height=1;}
+  }
   // Geometric evidence is useful for ranking, never for a conclusion of absence.
   if(hasLead(ranked)){
    const top=ranked[0].entry.row,others=prior.items.filter(r=>r.id!==top.id);

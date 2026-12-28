@@ -373,3 +373,55 @@ export function directLabelEvidence(query,entries,target){
  }
  return true;
 }
+
+// A joint visual/label decision reuses the already strong geometric match;
+// these text checks supplement it, never independently assert identity.
+// Keep readable conflicts from *either* original or regional OCR as vetoes.
+function hasReliableConflict(query,target,entries){
+ const raw=rawRows(query),words=[...new Set(raw.flatMap(tokens))],q=query.fields??{};
+ const hit=assess(query,target,raw,words,Boolean(q.brand&&hasLiteral(raw,q.brand)));
+ const other=hit.brandConflict&&entries.some(e=>e!==target&&same(q.brand,e.row.brand)&&hasLiteral(raw,e.row.brand));
+ return other||hit.designationConflict||hit.kindConflict||hit.uncertainKind||hit.flavorConflict||hit.numericConflicts.length||hit.markConflict||!hit.lineMarkCompatible;
+}
+export function geometryLabelEvidence(query,entries,target,{distinctDesigns=false,regional=null}={}){
+ if(query.quality?.needsRetry||!target?.recognition?.ocr||entries.some(e=>e.row.photo&&!e.recognition?.ocr)||hasReliableConflict(query,target,entries))return false;
+ if(regional&&hasReliableConflict(regional,target,entries))return false;
+ const row=target.row,q=regional?.fields??query.fields??{},raw=rawRows(query).concat(regional?rawRows(regional):[]),
+  hit=assess(query,target,raw,[...new Set(raw.flatMap(tokens))],false);
+ if(!row.brand||!hasLiteral(raw,row.brand)||!kindCode(q.kind)||kindCode(q.kind)!==kindCode(row.kind)||
+    hit.visual===null||hit.visual<.70||entries.some(e=>e!==target&&(scoreVisual(query,e)??-2)>=hit.visual))return false;
+ const others=relatedBrandCards(target,entries);
+ const identical=e=>['brand','name','kind','variant','age','volume','strength'].every(k=>compact(e.row[k])===compact(row[k]));
+ // Two cards with the same known attributes may have different bottle
+ // designs. Only a clear geometric distinction of the reference images can
+ // settle that case. No selection purely from a repeated brand or kind.
+ if(distinctDesigns&&others.length&&others.every(identical)&&!nameMark(row.name)&&
+    designationWords(row,row.brand).every(w=>raw.flatMap(tokens).includes(w))&&
+    raw.some(line=>kindCode(line)===kindCode(row.kind)))return true;
+ // A literal multiword phrase from the reference label, corroborated by
+ // the full brand/kind and strong image geometry. Do not equate a single
+ // generic slogan, or a common phrase, with identity.
+ const phrases=raw.map(textNorm).filter(x=>x.split(' ').length>=3&&x.replace(/ /g,'').length>=12&&distinct(x).length&&
+   !hasLiteral([x],row.brand)&&rawRows({ocr:target.recognition.ocr}).map(textNorm).includes(x)&&
+   !entries.some(e=>e!==target&&rawRows({ocr:e.recognition?.ocr}).map(textNorm).includes(x)));
+ if(!phrases.length||others.length&&(!distinctDesigns||others.some(e=>!e.row.name)))return false;
+ // A slogan does not substitute for a known distinguishing flavor/name.
+ if(designationWords(row,row.brand).some(w=>!raw.flatMap(tokens).includes(w)))return false;
+ const mark=nameMark(row.name);if(mark!==null&&nameMark(q.name)!==mark)return false;
+ for(const e of others){
+  const other=e.row;
+  // Readable contradictory age, volume, strength, marks and variants are
+  // never masked by graphics; actual different known sizes remain unresolved.
+  if(['age','volume','strength'].some(k=>{const a=amount(k,row[k]),b=amount(k,other[k]);return a!==null&&b!==null&&a!==b&&amount(k,q[k])!==a;}))return false;
+  const a=nameMark(row.name),b=nameMark(other.name);if(a!==null&&b!==null&&a!==b&&nameMark(q.name)!==a)return false;
+  if(row.variant&&other.variant&&!same(row.variant,other.variant)&&!distinct(row.variant).every(w=>raw.flatMap(tokens).includes(w)))return false;
+  // Textually unresolved line or flavor remains conservative unless the
+  // known distinct reference designs and literal target designation agree.
+  const aWords=designationWords(row,row.brand),bWords=designationWords(other,other.brand);
+  if(aWords.length&&bWords.length&&aWords.some(w=>bWords.includes(w))&&
+    !aWords.filter(w=>!bWords.includes(w)).some(w=>raw.flatMap(tokens).includes(w)))return false;
+  if(aWords.length&&bWords.length&&!aWords.some(w=>raw.flatMap(tokens).includes(w)))return false;
+ }
+ return true;
+}
+export function relatedBrandCards(target,entries){return entries.filter(e=>e!==target&&same(target.row.brand,e.row.brand));}
