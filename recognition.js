@@ -1,5 +1,5 @@
 /* Point 5: reusable local recognition result, not a catalog-match decision. */
-import {openOCR, readableImage, recognizePhoto} from './ocr.js';
+import {openOCR, readableImage, recognizeLabel} from './ocr.js';
 import {suggestLabel, photoDigest} from './label.js';
 
 const asset=path=>new URL(path,document.baseURI).href;
@@ -80,9 +80,11 @@ export async function recognizeBottle(photo,{source='gallery',knownBrands=[],onP
     onProgress('Распознаём текст этикетки…');
     try{
       const worker=await openOCR();
-      const raw=await recognizePhoto(worker,bitmap);
+      const raw=await recognizeLabel(worker,bitmap,knownBrands,{allowRefine:!quality.issues.length,onRefine:()=>onProgress('Уточняем текст этикетки…')});
       result.ocr={model:'PaddleOCR.js 0.4.2 PP-OCRv5 eslav',rawText:raw.text,items:raw.items,image:raw.image,metrics:raw.metrics};
-      result.fields=suggestLabel(raw,knownBrands);
+      result.fields=raw.fields;
+      result.refinement=raw.refinement;
+      if(raw.readings)result.readings=raw.readings;
       const useful=raw.items.some(i=>i.score>=.75&&/\p{L}{3}/u.test(i.text));
       if(!useful||!Object.values(result.fields).some(Boolean))quality.issues.push('этикетка читается недостаточно');
     }catch(error){result.errors.push('Текст этикетки не удалось распознать.');}

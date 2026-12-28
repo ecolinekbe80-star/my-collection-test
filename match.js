@@ -1,4 +1,4 @@
-import {suggestLabel} from './label.js';
+import {suggestLabel,explicitLabelFields} from './label.js';
 /* Point 6: explainable conservative identity decision. Visual vectors rank
    candidates, never establish identity by themselves. No brand-specific rules. */
 const textNorm=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -198,7 +198,7 @@ function order(a,b){
     Number(b.distinctHit)-Number(a.distinctHit)||Number(b.nameHit)-Number(a.nameHit)||
     (b.visual??-2)-(a.visual??-2);
 }
-export function compareRecognition(query,entries){
+function compareCombinedRecognition(query,entries){
   const raw=rawRows(query),rawWords=[...new Set(raw.flatMap(tokens))],q=query.fields??{};
   const claimLineBrand=Boolean(q.brand&&hasLiteral(rawRows(query,.70),q.brand));
   const claimBrand=Boolean(q.brand&&hasLiteral(raw,q.brand));
@@ -273,6 +273,58 @@ export function compareRecognition(query,entries){
   return {status:candidates.length?'similar':'unknown',items:candidates,reason};
 }
 
+// Two reliable independent reads can disagree even when the merged parser
+// leaves a field blank. In that case neither exact presence nor absence is
+// established; retaining both raw readings avoids silently hiding a veto.
+// Pure structured conflict check, shared by OCR field display and matching.
+// No candidate selection, catalog search or visual score participates.
+export function readingFieldConflicts(readings,knownBrands=[]){
+ const [a,b]=readings??[],disputed=new Set();if(!a||!b)return disputed;
+ const x=a.fields??{},y=b.fields??{};
+ const compatible=(p,q)=>{
+  if(same(p,q))return true;
+  const u=compact(p),v=compact(q);if(!u||!v)return false;
+  const [short,long]=u.length<v.length?[u,v]:[v,u];
+  // An incomplete word is not a contrary reading. A complete known
+  // modifier is not treated as a mere fragment of another value.
+  return short.length>=3&&short.length>=.6*long.length&&long.startsWith(short)&&!flavorSet.has(short);
+ };
+ const ea=explicitLabelFields(a.ocr),eb=explicitLabelFields(b.ocr);
+ for(const field of ['brand','name','variant']){
+  if(ea[field]&&eb[field]&&!compatible(ea[field],eb[field]))disputed.add(field);
+ }
+ for(const field of ['age','volume','strength']){
+  const p=amount(field,x[field]),q=amount(field,y[field]);if(p!==null&&q!==null&&p!==q)disputed.add(field);
+ }
+ const k=kindCode(x.kind),l=kindCode(y.kind);
+ if(k&&l&&k!==l&&!(['whisky','whiskyinfusion'].includes(k)&&['whisky','whiskyinfusion'].includes(l))&&!(['rum','spirit'].includes(k)&&['rum','spirit'].includes(l)))disputed.add('kind');
+ const aWords=designationWords(x,x.brand),bWords=designationWords(y,y.brand);
+ if(conflictingModifiers(aWords,bWords)){disputed.add('name');disputed.add('variant');}
+ const m=nameMark(x.name),n=nameMark(y.name);if(m!==null&&n!==null&&m!==n)disputed.add('name');
+ const known=v=>v&&knownBrands.some(b=>same(v,b));
+ if(known(x.brand)&&known(y.brand)&&!same(x.brand,y.brand)&&hasLiteral(rawRows(a),x.brand)&&hasLiteral(rawRows(b),y.brand))disputed.add('brand');
+ return disputed;
+}
+function independentReadingConflict(query,entries){
+ return readingFieldConflicts(query.readings,entries.map(e=>e.row.brand)).size>0;
+}
+function anyReadConflict(query,target,entries){
+ return independentReadingConflict(query,entries)||(query.readings??[]).some(r=>hasReliableConflict(r,target,entries));
+}
+export function compareRecognition(query,entries){
+ const result=compareCombinedRecognition(query,entries);
+ if(!query.readings?.length)return result;
+ const conflict=independentReadingConflict(query,entries);
+ if(result.status==='present'){
+  const target=entries.find(e=>e.row===result.items[0]||e.row.id===result.items[0]?.id);
+  if(target&&(conflict||anyReadConflict(query,target,entries)))return {status:'similar',items:result.items,reason:'Два чтения этикетки расходятся. Сравните фотографию и сведения.'};
+ }
+ if(result.status==='absent'){
+  const original=compareCombinedRecognition({...query,...query.readings[0],readings:undefined},entries);
+  if(conflict||original.status==='present')return {status:original.items.length?'similar':'unknown',items:original.items,reason:'Два чтения этикетки расходятся. Точное отсутствие не установлено.'};
+ }
+ return result;
+}
 // Order candidate photographs using existing raw MobileNet, without the
 // previous field/brand filter. The complete catalog remains the source of truth.
 export function visualCandidates(query,entries){return [...entries].sort((a,b)=>(scoreVisual(query,b)??-2)-(scoreVisual(query,a)??-2));}
@@ -335,11 +387,27 @@ function combinedLabelFacts(query,entries,target,hit,raw,words){
  }
  return true;
 }
+function independentTextLines(query,unique){
+ const rows=(query.ocr?.items??[]).filter(i=>i.score>=.75&&distinct(i.text).some(w=>unique.includes(w)));
+ if(!query.readings?.length)return rows.length;
+ const kept=[];
+ function area(p){if(!Array.isArray(p)||p.length<4||!p.flat().every(Number.isFinite))return null;const xs=p.map(x=>x[0]),ys=p.map(x=>x[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}
+ for(const row of rows){
+  const a=area(row.poly);if(kept.some(k=>{
+   if(textNorm(k.text)===textNorm(row.text))return true;
+   const b=area(k.poly);if(!a||!b)return true; // unknown geometry cannot prove another line
+   const size=r=>Math.max(0,r[2]-r[0])*Math.max(0,r[3]-r[1]),m=Math.min(size(a),size(b));
+   return m>0&&Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))>=.5*m;
+  }))continue;
+  kept.push(row);
+ }
+ return kept.length;
+}
 // A direct visual match can corroborate raw label text even if the field
 // parser misread a decorative heading as the brand. Literal distinctiveness
 // is checked against every current reference, not only the visual shortlist.
 export function directLabelEvidence(query,entries,target){
- if(query.quality?.needsRetry||!target?.recognition?.ocr||entries.some(e=>e.row.photo&&!e.recognition?.ocr))return false;
+ if(query.quality?.needsRetry||!target?.recognition?.ocr||entries.some(e=>e.row.photo&&!e.recognition?.ocr)||anyReadConflict(query,target,entries))return false;
  const raw=rawRows(query),words=[...new Set(raw.flatMap(tokens))],q=query.fields??{},claim=Boolean(q.brand&&hasLiteral(raw,q.brand));
  const hit=assess(query,target,raw,words,claim),row=target.row;
  const knownOtherBrand=hit.brandConflict&&entries.some(e=>e!==target&&same(q.brand,e.row.brand)&&hasLiteral(raw,e.row.brand));
@@ -354,7 +422,7 @@ export function directLabelEvidence(query,entries,target){
  // distinguishing fields, or unique words from separate actual OCR lines.
  const labelFields=designationWords(row,row.brand);
  const literal=unique.some(w=>labelFields.includes(splitQualifier(w)));
- const multiLine=raw.filter(line=>distinct(line).some(w=>unique.includes(w))).length>=2&&rawRows({ocr:target.recognition.ocr}).filter(line=>distinct(line).some(w=>unique.includes(w))).length>=2;
+ const multiLine=independentTextLines(query,unique)>=2&&rawRows({ocr:target.recognition.ocr}).filter(line=>distinct(line).some(w=>unique.includes(w))).length>=2;
  if(!literal&&!multiLine)return false;
  // Do not collapse known same-line variants merely because most graphics
  // match. Explicitly distinguish differing size, strength, age, or marking.
@@ -384,7 +452,7 @@ function hasReliableConflict(query,target,entries){
  return other||hit.designationConflict||hit.kindConflict||hit.uncertainKind||hit.flavorConflict||hit.numericConflicts.length||hit.markConflict||!hit.lineMarkCompatible;
 }
 export function geometryLabelEvidence(query,entries,target,{distinctDesigns=false,regional=null}={}){
- if(query.quality?.needsRetry||!target?.recognition?.ocr||entries.some(e=>e.row.photo&&!e.recognition?.ocr)||hasReliableConflict(query,target,entries))return false;
+ if(query.quality?.needsRetry||!target?.recognition?.ocr||entries.some(e=>e.row.photo&&!e.recognition?.ocr)||hasReliableConflict(query,target,entries)||anyReadConflict(query,target,entries))return false;
  if(regional&&hasReliableConflict(regional,target,entries))return false;
  const row=target.row,q=regional?.fields??query.fields??{},raw=rawRows(query).concat(regional?rawRows(regional):[]),
   hit=assess(query,target,raw,[...new Set(raw.flatMap(tokens))],false);

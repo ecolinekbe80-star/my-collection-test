@@ -44,6 +44,16 @@ const prompts={
   variant:/^(?:variety|variant|flavou?r|разновидность|вкус)\s*[:：-]\s*(.+)$/iu,
   age:/^(?:age|aged|выдержка)\s*[:：-]\s*(.+)$/iu,
 };
+// Explicitly labelled fields provide stronger evidence than guessed logo
+// geometry; reuse the existing prompt patterns for independent reads.
+export function explicitLabelFields(result){
+  const found={};
+  for(const [key,pattern] of Object.entries(prompts)){
+    const match=(result?.items??[]).filter(i=>i.score>=.75).map(i=>clean(i.text).match(pattern)).find(Boolean);
+    if(match)found[key]=clean(match[1])||null;
+  }
+  return found;
+}
 function descriptor(text){
   for(const p of descriptors){
     const m=text.match(new RegExp('(?:^|[^\\p{L}])('+p+')(?=$|[^\\p{L}])','iu'));
@@ -59,6 +69,12 @@ function specificKind(text){
   const specific=found.find(([kind])=>types.slice(0,7).some(([k])=>k===kind));
   return specific?.[0]??(found.length===1?found[0][0]:null);
 }
+// Adequacy check reuses the established drink-kind vocabulary: a bare
+// generic type does not establish an unknown brand's product name.
+export function labelNameIsOnlyKind(name,kind){
+  if(!name||!kind)return false;
+  return types.some(([value,pattern])=>value===kind&&new RegExp('^(?:'+pattern+')$','iu').test(clean(name)));
+}
 function geometry(item,index){
   const text=clean(item.text),score=Number(item.score)||0;
   if(!text||score<.62||!Array.isArray(item.poly)||item.poly.length<4) return null;
@@ -70,7 +86,7 @@ function geometry(item,index){
 function plausibleText(line){
   return line.length<=70 && /\p{L}.*\p{L}/u.test(line) &&
     !/(?:\d+(?:[.,]\d+)?\s*(?:%|ml|мл|cl|сл|years?|лет|года)|\b(?:alc\.?|a\.?b\.?v\.?|vol\.?|imported|product\s+of|distilled|bottled|since|established|warning)\b)/iu.test(line) &&
-    !/(?:made\s*(?:with|from)|quality|finest\s*oak|matured\s*in|special\s*recipe|special\s*reserve|trademark|original\s*recipe|производ|изготов|состав|условия|россия|france|collection)/iu.test(line) &&
+    !/(?:made\s*(?:with|from)|quality|finest\s*oak|matured\s*in|special\s*recipe|special\s*reserve|trademark|original\s*recipe|производ|изготов|состав|условия|россия|france|collection)/iu.test(norm(line)) &&
     !Object.values(prompts).some(rx=>rx.test(line)) &&
     !/^[\d]/u.test(line) && !/[:：]/u.test(line) &&
     !/^(?:flavou?r|вкус|special|selected|quality|recipe|reserve|original|collection|spirit|drink|alcohol|напиток)$/iu.test(line) &&

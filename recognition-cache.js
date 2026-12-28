@@ -1,6 +1,6 @@
 /* Derived data, bound to photo SHA-256, never identity or user fields. */
 import {photoDigest} from './label.js';
-import {openOCR, readableImage, recognizePhoto} from './ocr.js';
+import {openOCR, readableImage, recognizeLabel} from './ocr.js';
 import {visualFeatures} from './recognition.js';
 import {OCR_MODEL, validRecognition} from './recognition-data.js';
 const localCache=new Map();
@@ -20,7 +20,7 @@ export async function catalogEntries(rows,{onProgress=()=>{},remember=()=>{}}={}
         let bitmap;
         try{
           bitmap=await readableImage(row.photo);
-          const worker=await openOCR(),raw=await recognizePhoto(worker,bitmap);
+          const worker=await openOCR(),raw=await recognizeLabel(worker,bitmap,rows.map(r=>r.brand));
           const visual=await visualFeatures(bitmap);
           recognition=validRecognition({version:1,sha256,visual,ocr:{model:OCR_MODEL,rawText:raw.text,items:raw.items,image:raw.image,metrics:raw.metrics}});
           if(recognition)localCache.set(sha256,recognition);

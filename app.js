@@ -1,7 +1,7 @@
 import {listRecords, getRecord, saveRecord, deleteRecord, addRecords, rememberRecognition, TEXT_FIELDS} from './catalog.js';
 import {makeBackup, readBackup, restoreBackup} from './backup.js';
-import {openOCR, readableImage, recognizePhoto, thumbnailPhoto} from './ocr.js';
-import {suggestLabel, photoDigest, duplicateWarnings} from './label.js';
+import {openOCR, readableImage, recognizeLabel, thumbnailPhoto} from './ocr.js';
+import {photoDigest, duplicateWarnings} from './label.js';
 import {recognizeBottle, getLastRecognition, clearLastRecognition} from './recognition.js';
 import {catalogEntries} from './recognition-cache.js';
 import {cacheFromRecognition} from './recognition-data.js';
@@ -398,8 +398,8 @@ async function startBatch(files) {
           else if(stopRequested)draft.status='Распознавание остановлено. Фото можно сохранить, сведения уточнить позднее.';
           else{
             $('batch-progress-text').textContent=`Распознавание ${i+1} из ${files.length}: ${photo.name}`;
-            const result=await recognizePhoto(worker,bitmap);draft.rawText=result.text.trim();
-            Object.assign(draft,suggestLabel(result,knownBrands));
+            const result=await recognizeLabel(worker,bitmap,knownBrands,{allowRefine:!stopRequested,onRefine:()=>{$('batch-progress-text').textContent="Уточняем текст этикетки…";}});draft.rawText=result.text.trim();
+            Object.assign(draft,result.fields);
             const fields=TEXT_FIELDS.filter(k=>draft[k]).length;
             draft.status=fields?`Предложено полей: ${fields}. Проверьте сведения.`:'Не удалось распознать сведения. Фото можно сохранить и уточнить позднее.';
           }
